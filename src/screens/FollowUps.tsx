@@ -1,0 +1,297 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useStore } from '@/lib/store';
+import { useState } from 'react';
+import { fmt, TODAY } from '@/lib/utils';
+import { updateFollowUpCompletion } from '@/actions/schools';
+import { Avatar, Chip, Item, Page, Sub, Tag, Top } from '@/components/ui';
+
+type FollowUpFilter =
+  | 'All'
+  | 'Pending'
+  | 'Overdue'
+  | 'Today'
+  | 'Upcoming'
+  | 'Completed';
+
+const group = (date: string) => {
+  const today = new Date(`${TODAY}T00:00:00`);
+  const followUpDate = new Date(`${date}T00:00:00`);
+
+  const diffDays = Math.round(
+    (followUpDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+  );
+
+  if (diffDays < 0) return 'Overdue';
+  if (diffDays === 0) return `Today • ${fmt(date)}`;
+  if (diffDays === 1) return `Tomorrow • ${fmt(date)}`;
+  if (diffDays <= 7) return 'This Week';
+  if (diffDays <= 14) return 'Next Week';
+
+  return 'Later';
+};
+
+export default function FollowUps() {
+  const { schools } = useStore();
+  const router = useRouter();
+
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<FollowUpFilter>('All');
+
+  const [completedOverrides, setCompletedOverrides] = useState<
+    Record<string, boolean>
+  >({});
+
+  const [saving, setSaving] = useState<string[]>([]);
+
+  const all = schools
+    .flatMap((s) =>
+      s.visits
+        .filter((v) => v.followUp)
+        .map((v) => ({ ...v, s }))
+    )
+    .sort((a, b) => a.followUp.localeCompare(b.followUp));
+
+  const isCompleted = (id: string, defaultValue: boolean) =>
+    completedOverrides[id] ?? defaultValue;
+
+  const isOverdue = (v: (typeof all)[number]) =>
+    v.followUp < TODAY && !isCompleted(v.id, v.followUpCompleted);
+
+  const isToday = (v: (typeof all)[number]) =>
+    v.followUp === TODAY && !isCompleted(v.id, v.followUpCompleted);
+
+  const isUpcoming = (v: (typeof all)[number]) =>
+    v.followUp > TODAY && !isCompleted(v.id, v.followUpCompleted);
+
+  const counts = {
+    All: all.length,
+    Pending: all.filter((v) => !isCompleted(v.id, v.followUpCompleted)).length,
+    Overdue: all.filter(isOverdue).length,
+    Today: all.filter(isToday).length,
+    Upcoming: all.filter(isUpcoming).length,
+    Completed: all.filter((v) => isCompleted(v.id, v.followUpCompleted)).length,
+  };
+
+  const filteredByStatus = all.filter((v) => {
+    const completed = isCompleted(v.id, v.followUpCompleted);
+
+    switch (filter) {
+      case 'Pending':
+        return !completed;
+
+      case 'Overdue':
+        return isOverdue(v);
+
+      case 'Today':
+        return isToday(v);
+
+      case 'Upcoming':
+        return isUpcoming(v);
+
+      case 'Completed':
+        return completed;
+
+      case 'All':
+      default:
+        return true;
+    }
+  });
+
+  const filtered = filteredByStatus.filter((v) => {
+    const q = search.toLowerCase().trim();
+
+    if (!q) return true;
+
+    return [
+      v.s.name,
+      v.s.town,
+      v.s.district,
+      v.s.phone,
+      v.s.person,
+      v.person,
+      v.event,
+      v.lead,
+      v.notes,
+      v.followUp,
+      v.date,
+    ]
+      .filter(Boolean)
+      .some((value) => String(value).toLowerCase().includes(q));
+  });
+
+  const toggle = async (id: string, currentValue: boolean) => {
+    if (saving.includes(id)) return;
+
+    const newValue = !currentValue;
+
+    // Optimistically update UI
+    setCompletedOverrides((prev) => ({
+      ...prev,
+      [id]: newValue,
+    }));
+
+    setSaving((prev) => [...prev, id]);
+
+    try {
+      await updateFollowUpCompletion(id, newValue);
+    } catch (error) {
+      console.error('Failed to update follow-up:', error);
+
+      // Revert if saving fails
+      setCompletedOverrides((prev) => ({
+        ...prev,
+        [id]: currentValue,
+      }));
+
+      alert('Failed to update follow-up. Please try again.');
+    } finally {
+      setSaving((prev) => prev.filter((item) => item !== id));
+    }
+  };
+
+  const filters: FollowUpFilter[] = [
+    'All',
+    'Pending',
+    'Overdue',
+    'Today',
+    'Upcoming',
+    'Completed',
+  ];
+
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      router.back();
+    } else {
+      router.push('/');
+    }
+  };
+
+  return (
+    <>
+      <Top
+        title="Follow-ups"
+        back={handleBack}
+      />
+
+      <Page>
+        {/* Search */}
+        <div className="mb-4">
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2">
+              🔍
+            </span>
+
+            <input
+              type="text"
+              placeholder="Search school, town, contact, follow-up..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full rounded-xl border border-border bg-card py-3 pl-10 pr-10 text-sm outline-none focus:border-brand"
+            />
+
+            {search && (
+              <button
+                onClick={() => setSearch('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2"
+                aria-label="Clear search"
+              >
+                ×
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Quick Filters */}
+        <div className="mb-3 flex flex-wrap gap-2">
+          {filters.map((f) => (
+            <Chip
+              key={f}
+              on={filter === f}
+              onClick={() => setFilter(f)}
+            >
+              {f} ({counts[f]})
+            </Chip>
+          ))}
+        </div>
+
+        {/* Follow-up List */}
+        {filtered.length > 0 ? (
+          filtered.map((v, i) => {
+            const currentGroup = group(v.followUp);
+            const completed = isCompleted(v.id, v.followUpCompleted);
+
+            return (
+              <div key={v.id}>
+                {(i === 0 ||
+                  group(filtered[i - 1].followUp) !== currentGroup) && (
+                  <div className="mt-3">
+                    <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
+                      {currentGroup}
+                    </div>
+                  </div>
+                )}
+
+                <Item>
+                  <input
+                    type="checkbox"
+                    checked={completed}
+                    disabled={saving.includes(v.id)}
+                    onChange={() => toggle(v.id, completed)}
+                    aria-label={`Mark ${v.s.name} follow-up ${
+                      completed ? 'incomplete' : 'completed'
+                    }`}
+                  />
+
+                  <Avatar />
+
+                  <div
+                    className="min-w-0 flex-1 cursor-pointer"
+                    onClick={() => router.push(`/schools/${v.s.id}`)}
+                  >
+                    <b
+                      className={`block truncate ${
+                        completed ? 'line-through opacity-50' : ''
+                      }`}
+                    >
+                      {v.s.name}
+                    </b>
+
+                    <Sub>
+                      {v.s.town}, {v.s.district}
+                    </Sub>
+
+                    <Sub>
+                      {v.event} • {fmt(v.followUp)}
+                    </Sub>
+                  </div>
+
+                  <Tag
+                    t={
+                      completed
+                        ? 'Completed'
+                        : v.followUp < TODAY
+                          ? 'Overdue'
+                          : v.followUp === TODAY
+                            ? 'Follow-up'
+                            : 'Interested'
+                    }
+                  />
+                </Item>
+              </div>
+            );
+          })
+        ) : (
+          <div className="py-10 text-center text-sm text-muted">
+            {search
+              ? 'No matching follow-ups found'
+              : filter === 'All'
+                ? 'No follow-ups scheduled'
+                : `No ${filter.toLowerCase()} follow-ups`}
+          </div>
+        )}
+      </Page>
+    </>
+  );
+}
