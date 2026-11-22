@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
 import { fmt, tagOf, TODAY } from "@/lib/utils";
 import { Avatar, Btn, H3, Item, Page, Sub, Tag, Top } from "@/components/ui";
-import { logoutAction } from "@/actions/auth";
 
 const Stat = ({ n, label }: { n: number; label: string }) => (
   <div className="rounded-2xl border border-line p-3 text-xs text-muted">
@@ -70,37 +69,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <Top
-        title={`${getGreeting()}${userName ? `, ${userName}` : ""} 👋`}
-        right={
-          <button
-            onClick={async () => {
-              await logoutAction();
-              router.replace("/login");
-              router.refresh();
-            }}
-            aria-label="Logout"
-            title="Logout"
-            className="grid h-9 w-9 place-items-center rounded-full border border-line bg-white text-muted hover:bg-gray-100"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <path d="M16 17l5-5-5-5" />
-              <path d="M21 12H9" />
-            </svg>
-          </button>
-        }
-      />
+      <Top title={`${getGreeting()}${userName ? `, ${userName}` : ""} 👋`}/>
 
       <Page>
 

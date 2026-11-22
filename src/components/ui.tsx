@@ -18,16 +18,47 @@ export function Btn({ variant = 'primary', className, ...p }: ButtonHTMLAttribut
 
 export const inputCls = 'w-full rounded-[10px] border border-line bg-white p-[11px]';
 
-export function Frame({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx('relative mx-auto flex min-h-screen max-w-frame flex-col bg-white', className)}>{children}</div>;
+export function Frame({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cx(
+        'relative mx-auto flex min-h-screen max-w-frame flex-col bg-white',
+        className
+      )}
+    >
+      {children}
+    </div>
+  );
 }
 export const Page = ({ children }: { children: ReactNode }) => <main className="flex-1 overflow-auto p-4 pb-24">{children}</main>;
 
-export function Top({ title, back, right }: { title: string; back?: (() => void) | null; right?: ReactNode }) {
+export function Top({
+  title,
+  back,
+  right,
+}: {
+  title: string;
+  back?: (() => void) | null;
+  right?: ReactNode;
+}) {
   return (
     <header className="flex items-center gap-3 border-b border-line px-4 py-3.5 text-lg font-bold">
-      {back && <button aria-label="Back" className="text-xl" onClick={back}>←</button>}
-      <span className="flex-1">{title}</span>
+      {back && (
+        <button aria-label="Back" className="text-xl" onClick={back}>
+          ←
+        </button>
+      )}
+
+      <span className="flex-1 min-w-0 pl-12 md:pl-0">
+        {title}
+      </span>
+
       {right}
     </header>
   );
