@@ -48,14 +48,14 @@ export function Top({
   right?: ReactNode;
 }) {
   return (
-    <header className="flex items-center gap-3 border-b border-line px-4 py-3.5 text-lg font-bold">
+    <header className="sticky top-0 z-30 flex min-h-14 items-center gap-3 border-b border-line bg-white/95 px-4 py-3 text-lg font-bold backdrop-blur supports-[backdrop-filter]:bg-white/80">
       {back && (
         <button aria-label="Back" className="text-xl" onClick={back}>
           ←
         </button>
       )}
 
-      <span className="flex-1 min-w-0 pl-12 md:pl-0">
+      <span className="min-w-0 flex-1 truncate pl-12 md:pl-0">
         {title}
       </span>
 
