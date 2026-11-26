@@ -6,10 +6,43 @@ import { useStore } from "@/lib/store";
 import { fmt, tagOf, TODAY } from "@/lib/utils";
 import { Avatar, Btn, H3, Item, Page, Sub, Tag, Top } from "@/components/ui";
 
-const Stat = ({ n, label }: { n: number; label: string }) => (
-  <div className="rounded-2xl border border-line p-3 text-xs text-muted">
-    <b className="block text-[22px] text-ink">{n}</b>
-    {label}
+const Stat = ({
+  n,
+  label,
+  icon,
+  tone,
+}: {
+  n: number;
+  label: string;
+  icon: string;
+  tone: string;
+}) => (
+  <div className="flex items-center gap-3 rounded-2xl border border-line bg-white p-3 shadow-sm">
+    <span
+      className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl text-lg ${tone}`}
+      aria-hidden
+    >
+      {icon}
+    </span>
+    <div className="min-w-0">
+      <b className="block text-xl leading-tight text-ink">{n}</b>
+      <span className="block truncate text-xs text-muted">{label}</span>
+    </div>
+  </div>
+);
+
+const FollowCount = ({
+  n,
+  label,
+  cls,
+}: {
+  n: number;
+  label: string;
+  cls: string;
+}) => (
+  <div className={`rounded-xl border p-3 ${cls}`}>
+    <b className="block text-xl leading-tight">{n}</b>
+    <span className="text-xs">{label}</span>
   </div>
 );
 
@@ -67,171 +100,184 @@ export default function Dashboard() {
     return "Good evening";
   };
 
+  const today = new Date().toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+  });
+
+  const upcoming = [
+    ...overdueFollowUps,
+    ...todayFollowUps,
+    ...upcomingFollowUps,
+  ].slice(0, 5);
+
   return (
     <>
-      <Top title={`${getGreeting()}${userName ? `, ${userName}` : ""} 👋`}/>
+      <Top title="Dashboard" />
 
       <Page>
-
-        <p className="mb-3 text-[13px] text-muted">
-          Here&apos;s your school summary
-        </p>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          <Stat n={schools.length} label="Total Schools" />
-          <Stat n={visitedCount} label="Visited" />
-          <Stat n={notVisitedCount} label="Not Visited" />
-          <Stat n={successfulCount} label="Successful" />
-        </div>
-
-        <div className="mt-3 rounded-2xl border border-line p-3">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-sm font-semibold">Visit Coverage</span>
-            <span className="text-sm font-bold text-brand">
-              {visitProgress}%
-            </span>
-          </div>
-
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-gray-100">
-            <div
-              className="h-full rounded-full bg-brand transition-all duration-500"
-              style={{ width: `${visitProgress}%` }}
-            />
-          </div>
-
-          <p className="mt-2 text-xs text-muted">
-            {visitedCount} of {schools.length} schools visited
+        {/* Greeting + coverage hero */}
+        <section className="rounded-3xl bg-gradient-to-br from-brand to-[#9b7bff] p-4 text-white shadow-md">
+          <p className="text-xs font-medium uppercase tracking-wide text-white/75">
+            {today}
           </p>
+          <h1 className="mt-1 text-xl font-bold leading-snug">
+            {getGreeting()}
+            {userName ? `, ${userName}` : ""} 👋
+          </h1>
+          <p className="mt-0.5 text-[13px] text-white/80">
+            Here&apos;s your school summary
+          </p>
+
+          <div className="mt-4 rounded-2xl bg-white/15 p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-sm font-semibold">Visit coverage</span>
+              <span className="text-sm font-bold">{visitProgress}%</span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-white/25">
+              <div
+                className="h-full rounded-full bg-white transition-all duration-500"
+                style={{ width: `${visitProgress}%` }}
+              />
+            </div>
+            <p className="mt-2 text-xs text-white/80">
+              {visitedCount} of {schools.length} schools visited
+            </p>
+          </div>
+        </section>
+
+        {/* Key stats */}
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <Stat n={schools.length} label="Total Schools" icon="🏫" tone="bg-brand-light" />
+          <Stat n={visitedCount} label="Visited" icon="✅" tone="bg-green-50" />
+          <Stat n={notVisitedCount} label="Not Visited" icon="📍" tone="bg-orange-50" />
+          <Stat n={successfulCount} label="Successful" icon="🏆" tone="bg-blue-50" />
         </div>
 
-        <div className="mt-3">
-          <Stat n={allFollowUps.length} label="Active Follow-ups" />
-        </div>
-
-        <H3>Quick Actions</H3>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          <Btn onClick={() => router.push("/visits/new")}>+ Add Visit</Btn>
-
-          <Btn variant="ghost" onClick={() => router.push("/schools")}>
+        {/* Quick actions */}
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <Btn className="min-h-12" onClick={() => router.push("/visits/new")}>
+            + Add Visit
+          </Btn>
+          <Btn
+            variant="ghost"
+            className="min-h-12"
+            onClick={() => router.push("/schools")}
+          >
             🔍 Find School
           </Btn>
         </div>
 
-        <H3>Follow-up Overview</H3>
+        {/* Follow-ups */}
+        <div className="mb-2 mt-6 flex items-baseline justify-between">
+          <h3 className="text-base font-bold">Follow-ups</h3>
+          <span className="text-xs text-muted">
+            {allFollowUps.length} active
+          </span>
+        </div>
 
         {overdueFollowUps.length > 0 && (
           <button
             onClick={() => router.push("/follow-ups")}
-            className="mb-3 flex w-full items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-left"
+            className="mb-2.5 flex w-full items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-left"
           >
             <span className="text-xl">⚠️</span>
-
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <b className="block text-sm text-red-700">
                 {overdueFollowUps.length} overdue follow-up
                 {overdueFollowUps.length > 1 ? "s" : ""}
               </b>
-
               <span className="text-xs text-red-600">
                 Needs your attention • Tap to view
               </span>
             </div>
-
             <span className="text-red-600">→</span>
           </button>
         )}
 
         <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-xl border border-red-200 bg-red-50 p-3">
-            <b className="block text-xl text-red-600">
-              {overdueFollowUps.length}
-            </b>
-            <span className="text-xs text-red-600">Overdue</span>
-          </div>
-
-          <div className="rounded-xl border border-orange-200 bg-orange-50 p-3">
-            <b className="block text-xl text-orange-600">
-              {todayFollowUps.length}
-            </b>
-            <span className="text-xs text-orange-600">Today</span>
-          </div>
-
-          <div className="rounded-xl border border-blue-200 bg-blue-50 p-3">
-            <b className="block text-xl text-blue-600">
-              {upcomingFollowUps.length}
-            </b>
-            <span className="text-xs text-blue-600">Upcoming</span>
-          </div>
+          <FollowCount
+            n={overdueFollowUps.length}
+            label="Overdue"
+            cls="border-red-200 bg-red-50 text-red-600"
+          />
+          <FollowCount
+            n={todayFollowUps.length}
+            label="Today"
+            cls="border-orange-200 bg-orange-50 text-orange-600"
+          />
+          <FollowCount
+            n={upcomingFollowUps.length}
+            label="Upcoming"
+            cls="border-blue-200 bg-blue-50 text-blue-600"
+          />
         </div>
 
-        {[...overdueFollowUps, ...todayFollowUps, ...upcomingFollowUps]
-          .slice(0, 5)
-          .map((v) => (
-            <Item
-              key={v.id}
-              onClick={() => router.push(`/schools/${v.s.id}`)}
-            >
-              <Avatar />
-
-              <div className="flex-1 min-w-0">
-                <b className="block truncate">{v.s.name}</b>
-
-                <Sub>
-                  {v.event} • {fmt(v.followUp)}
-                </Sub>
+        {upcoming.length > 0 && (
+          <div className="mt-3 rounded-2xl border border-line px-3">
+            {upcoming.map((v, i) => (
+              <div key={v.id} className={i === upcoming.length - 1 ? "[&>div]:border-b-0" : ""}>
+                <Item onClick={() => router.push(`/schools/${v.s.id}`)}>
+                  <Avatar />
+                  <div className="min-w-0 flex-1">
+                    <b className="block truncate text-sm">{v.s.name}</b>
+                    <Sub>
+                      {v.event} • {fmt(v.followUp)}
+                    </Sub>
+                  </div>
+                  <Tag
+                    t={
+                      v.followUp < TODAY
+                        ? "Overdue"
+                        : v.followUp === TODAY
+                          ? "Follow-up"
+                          : "Interested"
+                    }
+                  />
+                </Item>
               </div>
-
-              <Tag
-                t={
-                  v.followUp < TODAY
-                    ? "Overdue"
-                    : v.followUp === TODAY
-                      ? "Follow-up"
-                      : "Interested"
-                }
-              />
-            </Item>
-          ))}
+            ))}
+          </div>
+        )}
 
         <Btn
           variant="outline"
-          className="mt-3.5"
+          className="mt-3 min-h-12"
           onClick={() => router.push("/follow-ups")}
         >
           View all follow-ups
         </Btn>
 
+        {/* Recent visits */}
         <H3>Recent Visits</H3>
 
         {recentVisits.length === 0 ? (
-          <div className="rounded-xl border border-line p-4 text-center text-sm text-muted">
+          <div className="rounded-2xl border border-dashed border-line p-5 text-center text-sm text-muted">
             No visits recorded yet.
           </div>
         ) : (
-          recentVisits.map((v) => (
-            <Item
-              key={v.id}
-              onClick={() => router.push(`/schools/${v.s.id}`)}
-            >
-              <Avatar />
-
-              <div className="min-w-0 flex-1">
-                <b className="block truncate">{v.s.name}</b>
-
-                <Sub>
-                  {fmt(v.date)} • {v.event}
-                </Sub>
+          <div className="rounded-2xl border border-line px-3">
+            {recentVisits.map((v, i) => (
+              <div key={v.id} className={i === recentVisits.length - 1 ? "[&>div]:border-b-0" : ""}>
+                <Item onClick={() => router.push(`/schools/${v.s.id}`)}>
+                  <Avatar />
+                  <div className="min-w-0 flex-1">
+                    <b className="block truncate text-sm">{v.s.name}</b>
+                    <Sub>
+                      {fmt(v.date)} • {v.event}
+                    </Sub>
+                  </div>
+                  <Tag t={v.lead} />
+                </Item>
               </div>
-
-              <Tag t={v.lead} />
-            </Item>
-          ))
+            ))}
+          </div>
         )}
 
         <Btn
           variant="outline"
-          className="mt-3.5"
+          className="mt-3 min-h-12"
           onClick={() => router.push("/visits")}
         >
           View all visits
