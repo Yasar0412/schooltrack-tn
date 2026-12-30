@@ -220,3 +220,23 @@ currently implemented.
 
 Built to make school visit tracking simpler, more organized, and easier
 to manage.
+
+## Push notification foundation
+
+The feature branch adds per-device Web Push subscription registration. The current
+Follow-ups workflow is based on the `visits.follow_up_date` and
+`visits.follow_up_completed` fields; reminder delivery and scheduling are not
+enabled by this foundation commit yet.
+
+Configure these deployment environment variables before enabling device
+registration:
+
+- `NEXT_PUBLIC_VAPID_PUBLIC_KEY` — public VAPID key used by browsers.
+- `VAPID_PRIVATE_KEY` — private VAPID key; keep it server-side only.
+- `VAPID_SUBJECT` — a contact URI such as `mailto:admin@example.com`.
+- `CRON_SECRET` — a long random secret for the future scheduled reminder endpoint.
+
+Apply the new database migration with the existing Drizzle migration workflow
+before deploying the feature branch. Do not commit real VAPID or cron secrets.
+On iPhone, install the PWA to the Home Screen and open the installed app before
+requesting notification permission; supported iOS versions are required.
