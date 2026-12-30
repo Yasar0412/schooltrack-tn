@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/lib/store';
 import { Btn, Card, Item, Page, Sub, Top } from '@/components/ui';
+import PushNotificationSetup from '@/components/PushNotificationSetup';
 
 const ROWS = ['👥 Users & Roles', '🗂 Districts & Master Data', '⬇ Export Data (Excel)', '⚙ App Settings', 'ⓘ About'];
 
@@ -13,6 +14,7 @@ export default function Settings() {
     <>
       <Top title="Settings" back={back} />
       <Page>
+        <PushNotificationSetup />
         <Card className="flex items-center gap-3">
           <div className="grid h-11 w-11 place-items-center rounded-full bg-brand font-bold text-white">Y</div>
           <div><b>Yasar</b><Sub>Admin</Sub></div>
