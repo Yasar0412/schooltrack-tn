@@ -6,14 +6,28 @@ import { useState } from 'react';
 import { EVENTS, LEADS } from '@/lib/data';
 import type { School } from '@/lib/types';
 import { TODAY } from '@/lib/utils';
-import { NotFound, Avatar, Btn, Card, Chip, Field, Inp, Page, Sel, Sub, TextArea, Top } from '@/components/ui';
+import { NotFound, Avatar, Btn, Card, Chip, Field, Inp, Page, Sel, Sub, TextArea, Top, Spinner } from '@/components/ui';
 
 function Form({ s }: { s: School }) {
   const { addVisit } = useStore();
   const router = useRouter();
   const back = () => router.back();
+  const [saving, setSaving] = useState(false);
   const [f, setF] = useState({ date: TODAY, person: s.person, event: EVENTS[0], notes: '', lead: 'Interested', followUp: '', followUpCompleted: false });
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
+  async function handleSave() {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await addVisit(s.id, f);
+      router.push('/visits');
+    } catch (error) {
+      console.error('Failed to save visit:', error);
+      alert('Unable to save visit. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  }
   return (
     <>
       <Top title="Add Visit" back={back} />
@@ -28,8 +42,8 @@ function Form({ s }: { s: School }) {
         </Field>
         <Field l="Next Follow-up Date"><Inp type="date" v={f.followUp} set={set('followUp')} /></Field>
         <div className="mt-[18px] grid grid-cols-2 gap-2.5">
-          <Btn variant="ghost" onClick={back}>Cancel</Btn>
-          <Btn onClick={() => { addVisit(s.id, f); router.push('/visits'); }}>Save Visit</Btn>
+          <Btn variant="ghost" onClick={back} disabled={saving}>Cancel</Btn>
+          <Btn onClick={handleSave} disabled={saving}>{saving ? <><Spinner className="mr-2 align-middle" />Saving...</> : 'Save Visit'}</Btn>
         </div>
       </Page>
     </>
