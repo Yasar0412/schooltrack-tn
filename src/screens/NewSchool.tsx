@@ -16,6 +16,7 @@ import {
   Page,
   Sel,
   TextArea,
+  Spinner,
   Top,
 } from "@/components/ui";
 
@@ -311,7 +312,7 @@ export default function NewSchool() {
                 onClick={saveWithoutVisit}
                 disabled={saving || isDuplicate}
               >
-                {saving ? "Saving..." : "Save Without Visit"}
+                {saving ? <><Spinner className="mr-2 align-middle" />Saving...</> : "Save Without Visit"}
               </Btn>
 
               <Btn
@@ -389,7 +390,7 @@ export default function NewSchool() {
               </Btn>
 
               <Btn onClick={saveWithVisit} disabled={saving || isDuplicate}>
-                {saving ? "Saving..." : "Save School & Visit"}
+                {saving ? <><Spinner className="mr-2 align-middle" />Saving...</> : "Save School & Visit"}
               </Btn>
             </div>
           </>
