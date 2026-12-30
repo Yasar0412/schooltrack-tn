@@ -10,6 +10,7 @@ import { NotFound, Avatar, Btn, Card, Page, Sub, Tag, Top, Spinner } from '@/com
 
 function History({ s }: { s: School }) {
   const router = useRouter();
+  const { refreshSchools } = useStore();
   const [search, setSearch] = useState('');
   const [isAdmin, setIsAdmin] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -26,8 +27,7 @@ function History({ s }: { s: School }) {
     try {
       setDeletingId(visitId);
       await deleteVisit(visitId);
-      router.refresh();
-      window.location.reload();
+      await refreshSchools();
     } catch (error) {
       console.error(error);
       alert('Unable to delete visit.');
