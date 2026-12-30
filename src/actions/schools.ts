@@ -152,6 +152,7 @@ export async function createSchool(input: SchoolInput, allowDuplicate = false) {
   try {
     if (!input.name.trim()) throw new Error("School name is required");
     if (!input.district.trim()) throw new Error("District is required");
+    if (!input.contactPerson?.trim()) throw new Error("Contact person is required");
 
     const duplicate = await findDuplicateSchool(input);
     if (duplicate && !allowDuplicate) throw duplicateError(duplicate);
@@ -296,6 +297,7 @@ export async function createVisit(schoolId: string, input: VisitInput) {
   await requireAuth();
 
   try {
+    if (!input.person?.trim()) throw new Error("Person met is required");
     const result = await db
       .insert(visits)
       .values({
@@ -326,6 +328,7 @@ export async function createVisit(schoolId: string, input: VisitInput) {
     return result[0];
   } catch (error) {
     console.error("Error creating visit:", error);
+    if (error instanceof Error && error.message === "Person met is required") throw error;
     throw new Error("Failed to create visit");
   }
 }

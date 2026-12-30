@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/lib/store';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { EVENTS, LEADS } from '@/lib/data';
 import type { School } from '@/lib/types';
 import { TODAY } from '@/lib/utils';
@@ -13,10 +13,12 @@ function Form({ s }: { s: School }) {
   const router = useRouter();
   const back = () => router.back();
   const [saving, setSaving] = useState(false);
+  const submittedRef = useRef(false);
   const [f, setF] = useState({ date: TODAY, person: s.person, event: EVENTS[0], notes: '', lead: 'Interested', followUp: '', followUpCompleted: false });
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
   async function handleSave() {
-    if (saving) return;
+    if (submittedRef.current || saving || !f.person.trim()) return;
+    submittedRef.current = true;
     setSaving(true);
     try {
       await addVisit(s.id, f);
@@ -24,6 +26,7 @@ function Form({ s }: { s: School }) {
     } catch (error) {
       console.error('Failed to save visit:', error);
       alert('Unable to save visit. Please try again.');
+      submittedRef.current = false;
     } finally {
       setSaving(false);
     }
@@ -43,7 +46,7 @@ function Form({ s }: { s: School }) {
         <Field l="Next Follow-up Date"><Inp type="date" v={f.followUp} set={set('followUp')} /></Field>
         <div className="mt-[18px] grid grid-cols-2 gap-2.5">
           <Btn variant="ghost" onClick={back} disabled={saving}>Cancel</Btn>
-          <Btn onClick={handleSave} disabled={saving}>{saving ? <><Spinner className="mr-2 align-middle" />Saving...</> : 'Save Visit'}</Btn>
+          <Btn onClick={handleSave} disabled={saving || !f.person.trim()}>{saving ? <><Spinner className="mr-2 align-middle" />Saving...</> : 'Save Visit'}</Btn>
         </div>
       </Page>
     </>

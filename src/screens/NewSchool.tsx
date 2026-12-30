@@ -4,7 +4,7 @@
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { TN_DISTRICTS } from "@/lib/districts";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { EVENTS, TYPES } from "@/lib/data";
 import { TODAY } from "@/lib/utils";
 import {
@@ -38,6 +38,7 @@ export default function NewSchool() {
   const [step, setStep] = useState(1);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
   const [saving, setSaving] = useState(false);
+  const submittedRef = useRef(false);
   const [saveError, setSaveError] = useState("");
 
   const [f, setF] = useState({
@@ -89,7 +90,8 @@ export default function NewSchool() {
 
   // Save school without a visit
   const saveWithoutVisit = async () => {
-    if (saving || isDuplicate) return;
+    if (submittedRef.current || saving || isDuplicate || !f.person.trim()) return;
+    submittedRef.current = true;
 
     setSaving(true);
     setSaveError("");
@@ -120,7 +122,8 @@ export default function NewSchool() {
 
   // Save school with its first visit
   const saveWithVisit = async () => {
-    if (saving || isDuplicate) return;
+    if (submittedRef.current || saving || isDuplicate || !f.person.trim()) return;
+    submittedRef.current = true;
 
     setSaving(true);
     setSaveError("");
@@ -156,6 +159,7 @@ export default function NewSchool() {
       } else {
         setSaveError(message);
       }
+      submittedRef.current = false;
     } finally {
       setSaving(false);
     }
@@ -285,11 +289,11 @@ export default function NewSchool() {
             <H3>Contact Details</H3>
 
             <p className="mb-3 text-sm text-muted">
-              Enter the contact information if available. You can save the
-              school now and record the visit later.
+              A contact person is required before the school can be saved. You can
+              record the visit later if needed.
             </p>
 
-            <Field l="Contact Person">
+            <Field l="Contact Person" req>
               <Inp v={f.person} set={set("person")} />
             </Field>
 
@@ -311,7 +315,7 @@ export default function NewSchool() {
               {/* Save without visiting */}
               <Btn
                 onClick={saveWithoutVisit}
-                disabled={saving || isDuplicate}
+                disabled={saving || isDuplicate || !f.person.trim()}
               >
                 {saving ? <><Spinner className="mr-2 align-middle" />Saving...</> : "Save Without Visit"}
               </Btn>
