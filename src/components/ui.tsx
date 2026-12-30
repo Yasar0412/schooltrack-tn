@@ -18,6 +18,24 @@ export function Btn({ variant = 'primary', className, ...p }: ButtonHTMLAttribut
 
 export const inputCls = 'w-full rounded-[10px] border border-line bg-white p-[11px]';
 
+export function Spinner({ className = '' }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cx('inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent', className)}
+    />
+  );
+}
+
+export function LoadingScreen({ label = 'Loading SchoolTrack TN...' }: { label?: string }) {
+  return (
+    <div role="status" aria-live="polite" className="flex min-h-[60vh] flex-1 flex-col items-center justify-center gap-3 bg-white text-sm font-medium text-muted">
+      <Spinner className="h-8 w-8 border-brand border-r-transparent" />
+      <span>{label}</span>
+    </div>
+  );
+}
+
 export function Frame({
   children,
   className,
