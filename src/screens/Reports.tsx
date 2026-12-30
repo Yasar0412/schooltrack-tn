@@ -106,7 +106,7 @@ export default function Reports() {
           </optgroup>
         </select>
 
-        <H3 className="mt-5">School Lead Distribution — {periodLabel}</H3>
+        <H3>School Lead Distribution — {periodLabel}</H3>
         <div className="my-4 flex flex-wrap items-center gap-4">
           <div
             className="grid h-36 w-36 shrink-0 place-items-center rounded-full"
