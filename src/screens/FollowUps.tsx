@@ -33,7 +33,7 @@ const group = (date: string) => {
 };
 
 export default function FollowUps() {
-  const { schools } = useStore();
+  const { schools, refreshSchools } = useStore();
   const router = useRouter();
 
   const [search, setSearch] = useState('');
@@ -54,8 +54,8 @@ export default function FollowUps() {
     try {
       setDeletingId(visitId);
       await deleteFollowUp(visitId);
-      router.refresh();
-      window.location.reload();
+      await refreshSchools();
+      setSelectedId((current) => (current === visitId ? null : current));
     } catch (error) {
       console.error(error);
       alert('Unable to delete follow-up.');
@@ -163,6 +163,12 @@ export default function FollowUps() {
 
     try {
       await updateFollowUpCompletion(id, newValue);
+      await refreshSchools();
+      setCompletedOverrides((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
     } catch (error) {
       console.error('Failed to update follow-up:', error);
 
