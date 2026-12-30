@@ -43,7 +43,7 @@ function statusl(status: string) {
 
 function Details({ s }: { s: School }) {
   const router = useRouter();
-  const { updateSchool } = useStore();
+  const { updateSchool, refreshSchools } = useStore();
   const [isAdmin, setIsAdmin] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -70,8 +70,8 @@ function Details({ s }: { s: School }) {
     try {
       setDeleting(true);
       await deleteSchool(s.id);
+      await refreshSchools();
       router.replace("/schools");
-      router.refresh();
     } catch (error) {
       console.error("Failed to delete school:", error);
       alert("Could not delete this school. Please check your access and try again.");
