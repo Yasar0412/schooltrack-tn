@@ -363,6 +363,52 @@ export async function createSchoolWithFirstVisit(
   }
 }
 
+// DELETE A VISIT (ADMIN ONLY)
+export async function deleteVisit(visitId: string) {
+  const session = await requireAuth();
+  const [currentUser] = await db
+    .select({ role: users.role })
+    .from(users)
+    .where(eq(users.id, session.id))
+    .limit(1);
+
+  if (!currentUser || currentUser.role !== "admin") {
+    throw new Error("Forbidden: admin access required");
+  }
+
+  await db.delete(visits).where(eq(visits.id, visitId));
+  revalidatePath("/visits");
+  revalidatePath("/follow-ups");
+  revalidatePath("/schools");
+  revalidatePath("/");
+  return { success: true };
+}
+
+// DELETE ONLY THE FOLLOW-UP REMINDER (ADMIN ONLY); KEEP THE VISIT.
+export async function deleteFollowUp(visitId: string) {
+  const session = await requireAuth();
+  const [currentUser] = await db
+    .select({ role: users.role })
+    .from(users)
+    .where(eq(users.id, session.id))
+    .limit(1);
+
+  if (!currentUser || currentUser.role !== "admin") {
+    throw new Error("Forbidden: admin access required");
+  }
+
+  await db
+    .update(visits)
+    .set({ followUpDate: null, followUpCompleted: false, followUpNotes: null })
+    .where(eq(visits.id, visitId));
+
+  revalidatePath("/follow-ups");
+  revalidatePath("/visits");
+  revalidatePath("/schools");
+  revalidatePath("/");
+  return { success: true };
+}
+
 // UPDATE FOLLOW-UP COMPLETION STATUS
 export async function updateFollowUpCompletion(
   visitId: string,
