@@ -10,6 +10,26 @@ function featureEnabled() {
   return process.env.ENABLE_FOLLOW_UP_PUSH === "true";
 }
 
+export async function GET(request: Request) {
+  if (!featureEnabled()) {
+    return NextResponse.json({ error: "Follow-up notifications are disabled." }, { status: 404 });
+  }
+
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const endpoint = new URL(request.url).searchParams.get("endpoint");
+  if (!endpoint) return NextResponse.json({ registered: false });
+
+  const [subscription] = await db
+    .select({ id: pushSubscriptions.id })
+    .from(pushSubscriptions)
+    .where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, session.id)))
+    .limit(1);
+
+  return NextResponse.json({ registered: Boolean(subscription) });
+}
+
 export async function POST(request: Request) {
   if (!featureEnabled()) {
     return NextResponse.json({ error: "Follow-up notifications are disabled." }, { status: 404 });
