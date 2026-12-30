@@ -112,6 +112,7 @@ export default function NewSchool() {
       } else {
         setSaveError(message);
       }
+      submittedRef.current = false;
     } finally {
       setSaving(false);
     }
@@ -389,7 +390,7 @@ export default function NewSchool() {
                 Back
               </Btn>
 
-              <Btn onClick={saveWithVisit} disabled={saving || isDuplicate}>
+              <Btn onClick={saveWithVisit} disabled={saving || isDuplicate || !f.person.trim()}>
                 {saving ? <><Spinner className="mr-2 align-middle" />Saving...</> : "Save School & Visit"}
               </Btn>
             </div>
