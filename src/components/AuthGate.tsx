@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { LoadingScreen } from '@/components/ui';
 
 export default function AuthGate({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -58,7 +59,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   }
 
   if (checking || !authenticated) {
-    return null;
+    return <LoadingScreen label="Checking your session..." />;
   }
 
   return <>{children}</>;
