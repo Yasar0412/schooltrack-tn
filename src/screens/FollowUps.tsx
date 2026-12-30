@@ -283,10 +283,11 @@ export default function FollowUps() {
                   </div>
                 )}
 
-                <div className="rounded-xl border-b border-line py-3">
-                  <div className="flex min-w-0 items-center gap-3">
+                <div className="flex min-w-0 flex-col gap-2 border-b border-line py-3">
+                  <div className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] items-start gap-3">
                     <input
                       type="checkbox"
+                      className="mt-1"
                       checked={completed}
                       disabled={saving.includes(v.id)}
                       onChange={() => toggle(v.id, completed)}
@@ -295,35 +296,38 @@ export default function FollowUps() {
 
                     <Avatar />
 
-                    <div
-                      className="min-w-0 flex-1 cursor-pointer"
-                      onClick={() => setSelectedId(v.id)}
-                    >
-                      <b className={`block truncate ${completed ? 'line-through opacity-50' : ''}`}>
-                        {v.s.name}
-                      </b>
-                      <Sub>{v.s.town}, {v.s.district}</Sub>
-                      <Sub>{v.event} • {fmt(v.followUp)}</Sub>
+                    <div className="min-w-0">
+                      <div
+                        className="min-w-0 cursor-pointer"
+                        onClick={() => setSelectedId(v.id)}
+                      >
+                        <b className={`block break-words text-sm leading-5 ${completed ? 'line-through opacity-50' : ''}`}>
+                          {v.s.name}
+                        </b>
+                        <Sub>{v.s.town}, {v.s.district}</Sub>
+                        <Sub>{v.event} • {fmt(v.followUp)}</Sub>
+                      </div>
+                      <div className="mt-1.5">
+                        <Tag
+                          t={
+                            completed
+                              ? 'Completed'
+                              : v.followUp < TODAY
+                                ? 'Overdue'
+                                : v.followUp === TODAY
+                                  ? 'Follow-up'
+                                  : 'Interested'
+                          }
+                        />
+                      </div>
                     </div>
-
-                    <Tag
-                      t={
-                        completed
-                          ? 'Completed'
-                          : v.followUp < TODAY
-                            ? 'Overdue'
-                            : v.followUp === TODAY
-                              ? 'Follow-up'
-                              : 'Interested'
-                      }
-                    />
                   </div>
 
                   {isAdmin && (
-                    <div className="mt-2 flex justify-end pl-10">
+                    <div className="flex w-full justify-end border-t border-line/60 pt-1">
                       <button
                         type="button"
-                        className="rounded-lg px-3 py-2 text-sm font-semibold text-red-600 disabled:opacity-50"
+                        className="min-h-10 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 disabled:opacity-50"
                         disabled={deletingId !== null}
                         onClick={() => handleDeleteFollowUp(v.id)}
                       >
