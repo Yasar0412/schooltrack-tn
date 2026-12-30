@@ -169,6 +169,12 @@ export default function FollowUps() {
         delete next[id];
         return next;
       });
+      await refreshSchools();
+      setCompletedOverrides((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
     } catch (error) {
       console.error('Failed to update follow-up:', error);
 
