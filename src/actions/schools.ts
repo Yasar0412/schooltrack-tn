@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { schools, visits } from "@/lib/db/schema";
+import { schools, visits, users } from "@/lib/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth";
@@ -214,7 +214,18 @@ export async function updateSchool(
 
 // DELETE SCHOOL
 export async function deleteSchool(id: string) {
-  await requireAuth();
+  const session = await requireAuth();
+
+  // Re-check the current role in Neon; do not trust a potentially stale session claim.
+  const [currentUser] = await db
+    .select({ role: users.role })
+    .from(users)
+    .where(eq(users.id, session.id))
+    .limit(1);
+
+  if (!currentUser || currentUser.role !== "admin") {
+    throw new Error("Forbidden: admin access required");
+  }
 
   try {
     await db.delete(schools).where(eq(schools.id, id));
