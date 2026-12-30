@@ -4,12 +4,33 @@ import { useRouter } from 'next/navigation';
 import type { School } from '@/lib/types';
 import { fmt } from '@/lib/utils';
 import { useStore } from '@/lib/store';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { deleteVisit } from '@/actions/schools';
 import { NotFound, Avatar, Btn, Card, Page, Sub, Tag, Top } from '@/components/ui';
 
 function History({ s }: { s: School }) {
   const router = useRouter();
   const [search, setSearch] = useState('');
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/auth/session', { cache: 'no-store' })
+      .then((response) => response.json())
+      .then((data) => setIsAdmin(data.authenticated && data.user?.role === 'admin'))
+      .catch(() => setIsAdmin(false));
+  }, []);
+
+  async function handleDeleteVisit(visitId: string) {
+    if (!window.confirm('Delete this visit permanently?')) return;
+    try {
+      await deleteVisit(visitId);
+      router.refresh();
+      window.location.reload();
+    } catch (error) {
+      console.error(error);
+      alert('Unable to delete visit.');
+    }
+  }
 
   const back = () => router.back();
 
@@ -77,7 +98,18 @@ function History({ s }: { s: School }) {
           <div className="my-4 ml-2 border-l-2 border-brand-light pl-4">
             {filteredVisits.map((v) => (
               <Card key={v.id} className="mb-3">
-                <b>{fmt(v.date)}</b>
+                <div className="flex items-center justify-between gap-2">
+                  <b>{fmt(v.date)}</b>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-red-600"
+                      onClick={() => handleDeleteVisit(v.id)}
+                    >
+                      Delete visit
+                    </button>
+                  )}
+                </div>
 
                 <div>{v.event}</div>
 

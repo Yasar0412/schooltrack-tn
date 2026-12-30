@@ -47,6 +47,21 @@ async function requireAuth() {
   return session;
 }
 
+async function requireAdmin() {
+  const session = await requireAuth();
+  const [currentUser] = await db
+    .select({ role: users.role })
+    .from(users)
+    .where(eq(users.id, session.id))
+    .limit(1);
+
+  if (!currentUser || currentUser.role !== "admin") {
+    throw new Error("Forbidden: admin access required");
+  }
+
+  return session;
+}
+
 function statusFromOutcome(outcome: string | null | undefined): SchoolStatus | null {
   const value = normalize(outcome);
 
@@ -214,7 +229,7 @@ export async function updateSchool(
 
 // DELETE SCHOOL
 export async function deleteSchool(id: string) {
-  await requireAuth();
+  await requireAdmin();
 
   try {
     await db.delete(schools).where(eq(schools.id, id));
@@ -352,6 +367,18 @@ export async function createSchoolWithFirstVisit(
   }
 }
 
+// DELETE A VISIT (ADMIN ONLY)
+export async function deleteVisit(visitId: string) {
+  await requireAdmin();
+
+  await db.delete(visits).where(eq(visits.id, visitId));
+  revalidatePath("/visits");
+  revalidatePath("/follow-ups");
+  revalidatePath("/schools");
+  revalidatePath("/");
+  return { success: true };
+}
+
 // UPDATE FOLLOW-UP COMPLETION STATUS
 export async function updateFollowUpCompletion(
   visitId: string,
@@ -378,16 +405,7 @@ export async function updateFollowUpCompletion(
 
 // DELETE ONLY THE FOLLOW-UP REMINDER (ADMIN ONLY); KEEP THE VISIT.
 export async function deleteFollowUp(visitId: string) {
-  const session = await requireAuth();
-  const [currentUser] = await db
-    .select({ role: users.role })
-    .from(users)
-    .where(eq(users.id, session.id))
-    .limit(1);
-
-  if (!currentUser || currentUser.role !== "admin") {
-    throw new Error("Forbidden: admin access required");
-  }
+  await requireAdmin();
 
   await db
     .update(visits)
