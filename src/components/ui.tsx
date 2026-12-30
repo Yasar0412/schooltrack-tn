@@ -29,9 +29,20 @@ export function Spinner({ className = '' }: { className?: string }) {
 
 export function LoadingScreen({ label = 'Loading SchoolTrack TN...' }: { label?: string }) {
   return (
-    <div role="status" aria-live="polite" className="flex min-h-[60vh] flex-1 flex-col items-center justify-center gap-3 bg-white text-sm font-medium text-muted">
-      <Spinner className="h-8 w-8 border-brand border-r-transparent" />
-      <span>{label}</span>
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label={label}
+      className="fixed inset-0 z-[100] flex min-h-[100dvh] w-screen flex-col items-center justify-center gap-5 overflow-hidden bg-[#f7f6ff] px-6 text-center text-sm font-medium text-muted"
+    >
+      <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-white shadow-lg shadow-brand/10 ring-1 ring-brand/10">
+        <span className="text-4xl" aria-hidden="true">🏫</span>
+      </div>
+      <div className="flex flex-col items-center gap-3">
+        <Spinner className="h-9 w-9 border-brand border-r-transparent" />
+        <span className="text-base font-semibold text-ink">{label}</span>
+        <span className="text-xs font-normal text-muted">Getting everything ready for you</span>
+      </div>
     </div>
   );
 }
