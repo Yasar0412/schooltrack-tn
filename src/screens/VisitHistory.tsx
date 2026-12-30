@@ -6,12 +6,13 @@ import { fmt } from '@/lib/utils';
 import { useStore } from '@/lib/store';
 import { useEffect, useState } from 'react';
 import { deleteVisit } from '@/actions/schools';
-import { NotFound, Avatar, Btn, Card, Page, Sub, Tag, Top } from '@/components/ui';
+import { NotFound, Avatar, Btn, Card, Page, Sub, Tag, Top, Spinner } from '@/components/ui';
 
 function History({ s }: { s: School }) {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [isAdmin, setIsAdmin] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     fetch('/api/auth/session', { cache: 'no-store' })
@@ -23,12 +24,15 @@ function History({ s }: { s: School }) {
   async function handleDeleteVisit(visitId: string) {
     if (!window.confirm('Delete this visit permanently?')) return;
     try {
+      setDeletingId(visitId);
       await deleteVisit(visitId);
       router.refresh();
       window.location.reload();
     } catch (error) {
       console.error(error);
       alert('Unable to delete visit.');
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -104,9 +108,10 @@ function History({ s }: { s: School }) {
                     <button
                       type="button"
                       className="text-xs font-semibold text-red-600"
+                      disabled={deletingId !== null}
                       onClick={() => handleDeleteVisit(v.id)}
                     >
-                      Delete visit
+                      {deletingId === v.id ? <><Spinner className="mr-1 align-middle" />Deleting...</> : 'Delete visit'}
                     </button>
                   )}
                 </div>
