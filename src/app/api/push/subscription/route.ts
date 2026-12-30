@@ -6,7 +6,15 @@ import { getSession } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
+function featureEnabled() {
+  return process.env.ENABLE_FOLLOW_UP_PUSH === "true";
+}
+
 export async function POST(request: Request) {
+  if (!featureEnabled()) {
+    return NextResponse.json({ error: "Follow-up notifications are disabled." }, { status: 404 });
+  }
+
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -36,6 +44,10 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!featureEnabled()) {
+    return NextResponse.json({ error: "Follow-up notifications are disabled." }, { status: 404 });
+  }
+
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

@@ -10,6 +10,11 @@ function decodeBase64Url(value: string) {
 }
 
 export default function PushNotificationSetup() {
+  if (process.env.NEXT_PUBLIC_ENABLE_FOLLOW_UP_PUSH !== "true") return null;
+  return <PushNotificationSetupEnabled />;
+}
+
+function PushNotificationSetupEnabled() {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
 
