@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { schools, visits } from "@/lib/db/schema";
+import { schools, visits, users } from "@/lib/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth";
@@ -374,4 +374,29 @@ export async function updateFollowUpCompletion(
     console.error("Error updating follow-up completion:", error);
     throw new Error("Failed to update follow-up completion");
   }
+}
+
+// DELETE ONLY THE FOLLOW-UP REMINDER (ADMIN ONLY); KEEP THE VISIT.
+export async function deleteFollowUp(visitId: string) {
+  const session = await requireAuth();
+  const [currentUser] = await db
+    .select({ role: users.role })
+    .from(users)
+    .where(eq(users.id, session.id))
+    .limit(1);
+
+  if (!currentUser || currentUser.role !== "admin") {
+    throw new Error("Forbidden: admin access required");
+  }
+
+  await db
+    .update(visits)
+    .set({ followUpDate: null, followUpCompleted: false, followUpNotes: null })
+    .where(eq(visits.id, visitId));
+
+  revalidatePath("/follow-ups");
+  revalidatePath("/visits");
+  revalidatePath("/schools");
+  revalidatePath("/");
+  return { success: true };
 }
