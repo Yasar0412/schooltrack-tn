@@ -297,7 +297,17 @@ export default function FollowUps() {
                             ? 'Follow-up'
                             : 'Interested'
                     }
+
                   />
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      className="shrink-0 text-xs font-semibold text-red-600"
+                      onClick={() => handleDeleteFollowUp(v.id)}
+                    >
+                      Delete follow-up
+                    </button>
+                  )}
                 </Item>
               </div>
             );
