@@ -283,62 +283,55 @@ export default function FollowUps() {
                   </div>
                 )}
 
-                <Item>
-                  <input
-                    type="checkbox"
-                    checked={completed}
-                    disabled={saving.includes(v.id)}
-                    onChange={() => toggle(v.id, completed)}
-                    aria-label={`Mark ${v.s.name} follow-up ${
-                      completed ? 'incomplete' : 'completed'
-                    }`}
-                  />
+                <div className="rounded-xl border-b border-line py-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={completed}
+                      disabled={saving.includes(v.id)}
+                      onChange={() => toggle(v.id, completed)}
+                      aria-label={`Mark ${v.s.name} follow-up ${completed ? 'incomplete' : 'completed'}`}
+                    />
 
-                  <Avatar />
+                    <Avatar />
 
-                  <div
-                    className="min-w-0 flex-1 cursor-pointer"
-                    onClick={() => setSelectedId(v.id)}
-                  >
-                    <b
-                      className={`block truncate ${
-                        completed ? 'line-through opacity-50' : ''
-                      }`}
+                    <div
+                      className="min-w-0 flex-1 cursor-pointer"
+                      onClick={() => setSelectedId(v.id)}
                     >
-                      {v.s.name}
-                    </b>
+                      <b className={`block truncate ${completed ? 'line-through opacity-50' : ''}`}>
+                        {v.s.name}
+                      </b>
+                      <Sub>{v.s.town}, {v.s.district}</Sub>
+                      <Sub>{v.event} • {fmt(v.followUp)}</Sub>
+                    </div>
 
-                    <Sub>
-                      {v.s.town}, {v.s.district}
-                    </Sub>
-
-                    <Sub>
-                      {v.event} • {fmt(v.followUp)}
-                    </Sub>
+                    <Tag
+                      t={
+                        completed
+                          ? 'Completed'
+                          : v.followUp < TODAY
+                            ? 'Overdue'
+                            : v.followUp === TODAY
+                              ? 'Follow-up'
+                              : 'Interested'
+                      }
+                    />
                   </div>
 
-                  <Tag
-                    t={
-                      completed
-                        ? 'Completed'
-                        : v.followUp < TODAY
-                          ? 'Overdue'
-                          : v.followUp === TODAY
-                            ? 'Follow-up'
-                            : 'Interested'
-                    }
-                  />
                   {isAdmin && (
-                    <button
-                      type="button"
-                      className="shrink-0 text-xs font-semibold text-red-600"
-                      disabled={deletingId !== null}
-                      onClick={() => handleDeleteFollowUp(v.id)}
-                    >
-                      {deletingId === v.id ? <><Spinner className="mr-1 align-middle" />Deleting...</> : 'Delete follow-up'}
-                    </button>
+                    <div className="mt-2 flex justify-end pl-10">
+                      <button
+                        type="button"
+                        className="rounded-lg px-3 py-2 text-sm font-semibold text-red-600 disabled:opacity-50"
+                        disabled={deletingId !== null}
+                        onClick={() => handleDeleteFollowUp(v.id)}
+                      >
+                        {deletingId === v.id ? <><Spinner className="mr-1 align-middle" />Deleting...</> : 'Delete follow-up'}
+                      </button>
+                    </div>
                   )}
-                </Item>
+                </div>
               </div>
             );
           })
