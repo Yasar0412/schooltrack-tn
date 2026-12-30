@@ -2,7 +2,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { School } from "@/lib/types";
 import { fmt, tagOf, tel } from "@/lib/utils";
 import {
@@ -22,6 +22,7 @@ import {
   TextArea,
 } from "@/components/ui";
 import { useStore } from "@/lib/store";
+import { deleteSchool } from "@/actions/schools";
 
 const STATUS_OPTIONS = [
   { value: "new", l: "New" },
@@ -42,8 +43,50 @@ function statusl(status: string) {
 function Details({ s }: { s: School }) {
   const router = useRouter();
   const { updateSchool } = useStore();
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((data) => {
+        if (!cancelled) {
+          setIsAdmin(data.authenticated && data.user?.role === "admin");
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setIsAdmin(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const back = () => router.back();
+
+  async function handleDeleteSchool() {
+    const confirmed = window.confirm(
+      'Are you sure you want to delete "' + s.name +
+      '"? Its related visits, leads, and follow-ups may also be deleted. This cannot be undone.'
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setDeleting(true);
+      await deleteSchool(s.id);
+      router.replace("/schools");
+      router.refresh();
+    } catch (error) {
+      console.error("Failed to delete school:", error);
+      alert("Could not delete this school. Please check your access and try again.");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   const tabs = ["Overview", `Visits (${s.visits.length})`, "Notes"];
   const [t, setT] = useState(tabs[0]);
@@ -333,6 +376,17 @@ function Details({ s }: { s: School }) {
         >
           + Add Visit
         </Btn>
+
+        {isAdmin && (
+          <Btn
+            variant="danger"
+            className="mt-3"
+            disabled={deleting}
+            onClick={handleDeleteSchool}
+          >
+            {deleting ? "Deleting..." : "🗑 Delete School"}
+          </Btn>
+        )}
       </Page>
     </>
   );
