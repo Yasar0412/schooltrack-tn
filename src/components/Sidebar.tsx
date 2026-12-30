@@ -12,6 +12,7 @@ const TABS = [
   ['/visits', '🕘', 'Visits'],
   ['/leads', '👥', 'Leads'],
   ['/reports', '📊', 'Reports'],
+  ['/settings', '⚙️', 'Settings'],
 ];
 
 export default function Sidebar() {
@@ -122,7 +123,7 @@ export default function Sidebar() {
               router.refresh();
             }}
             className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
-            >
+          >
             <span className="text-lg">🚪</span>
             Logout
           </button>
