@@ -2,9 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/lib/store';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { fmt, TODAY } from '@/lib/utils';
-import { updateFollowUpCompletion } from '@/actions/schools';
+import { updateFollowUpCompletion, deleteFollowUp } from '@/actions/schools';
 import { Avatar, Chip, Item, Page, Sub, Tag, Top } from '@/components/ui';
 
 type FollowUpFilter =
@@ -39,6 +39,26 @@ export default function FollowUps() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FollowUpFilter>('All');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/auth/session', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((data) => setIsAdmin(data.authenticated && data.user?.role === 'admin'))
+      .catch(() => setIsAdmin(false));
+  }, []);
+
+  async function handleDeleteFollowUp(visitId: string) {
+    if (!window.confirm('Delete this follow-up reminder? The visit record will be kept.')) return;
+    try {
+      await deleteFollowUp(visitId);
+      router.refresh();
+      window.location.reload();
+    } catch (error) {
+      console.error(error);
+      alert('Unable to delete follow-up.');
+    }
+  }
 
   const [completedOverrides, setCompletedOverrides] = useState<
     Record<string, boolean>
@@ -304,6 +324,15 @@ export default function FollowUps() {
                             : 'Interested'
                     }
                   />
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      className="shrink-0 text-xs font-semibold text-red-600"
+                      onClick={() => handleDeleteFollowUp(v.id)}
+                    >
+                      Delete follow-up
+                    </button>
+                  )}
                 </Item>
               </div>
             );
