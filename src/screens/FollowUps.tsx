@@ -5,7 +5,7 @@ import { useStore } from '@/lib/store';
 import { useEffect, useState } from 'react';
 import { fmt, TODAY } from '@/lib/utils';
 import { updateFollowUpCompletion, deleteFollowUp } from '@/actions/schools';
-import { Avatar, Chip, Item, Page, Sub, Tag, Top } from '@/components/ui';
+import { Avatar, Chip, Item, Page, Sub, Tag, Top, Spinner } from '@/components/ui';
 
 type FollowUpFilter =
   | 'All'
@@ -40,6 +40,7 @@ export default function FollowUps() {
   const [filter, setFilter] = useState<FollowUpFilter>('All');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     fetch('/api/auth/session', { cache: 'no-store' })
@@ -51,12 +52,15 @@ export default function FollowUps() {
   async function handleDeleteFollowUp(visitId: string) {
     if (!window.confirm('Delete this follow-up reminder? The visit record will be kept.')) return;
     try {
+      setDeletingId(visitId);
       await deleteFollowUp(visitId);
       router.refresh();
       window.location.reload();
     } catch (error) {
       console.error(error);
       alert('Unable to delete follow-up.');
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -328,9 +332,10 @@ export default function FollowUps() {
                     <button
                       type="button"
                       className="shrink-0 text-xs font-semibold text-red-600"
+                      disabled={deletingId !== null}
                       onClick={() => handleDeleteFollowUp(v.id)}
                     >
-                      Delete follow-up
+                      {deletingId === v.id ? <><Spinner className="mr-1 align-middle" />Deleting...</> : 'Delete follow-up'}
                     </button>
                   )}
                 </Item>
