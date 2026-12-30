@@ -6,6 +6,7 @@ import {
   date,
   boolean,
   varchar,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export const schools = pgTable("schools", {
@@ -131,3 +132,21 @@ export const users = pgTable("users", {
     .defaultNow()
     .notNull(),
 });
+
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    endpointUnique: uniqueIndex("push_subscriptions_endpoint_unique").on(table.endpoint),
+  })
+);
