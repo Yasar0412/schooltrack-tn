@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import { usePathname } from 'next/navigation';
+import { LoadingScreen } from '@/components/ui';
 
 import {
   getSchoolsWithVisits,
@@ -251,7 +252,7 @@ export function StoreProvider({
 
   return (
     <StoreCtx.Provider value={store}>
-      {children}
+      {pathname !== '/login' && loading ? <LoadingScreen label="Loading your schools..." /> : children}
     </StoreCtx.Provider>
   );
 }
