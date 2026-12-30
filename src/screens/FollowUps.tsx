@@ -38,6 +38,7 @@ export default function FollowUps() {
 
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FollowUpFilter>('All');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const [completedOverrides, setCompletedOverrides] = useState<
     Record<string, boolean>
@@ -52,6 +53,8 @@ export default function FollowUps() {
         .map((v) => ({ ...v, s }))
     )
     .sort((a, b) => a.followUp.localeCompare(b.followUp));
+
+  const selected = all.find((v) => v.id === selectedId);
 
   const isCompleted = (id: string, defaultValue: boolean) =>
     completedOverrides[id] ?? defaultValue;
@@ -216,6 +219,29 @@ export default function FollowUps() {
           ))}
         </div>
 
+        {selected && (
+          <section className="mb-4 rounded-2xl border border-brand/30 bg-card p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-semibold">Follow-up details</h2>
+              <button type="button" onClick={() => setSelectedId(null)} className="rounded-lg px-3 py-1 text-sm text-brand">Close ✕</button>
+            </div>
+            <h3 className="text-lg font-semibold">{selected.s.name}</h3>
+            <p className="mt-1 text-sm text-muted">{selected.s.town}, {selected.s.district}</p>
+            <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+              <div><p className="text-muted">Due date</p><p className="font-semibold">{fmt(selected.followUp)}</p></div>
+              <div><p className="text-muted">Status</p><p className="font-semibold">{isCompleted(selected.id, selected.followUpCompleted) ? 'Completed' : selected.followUp < TODAY ? 'Overdue' : selected.followUp === TODAY ? 'Due today' : 'Upcoming'}</p></div>
+              <div><p className="text-muted">Visit date</p><p className="font-semibold">{fmt(selected.date)}</p></div>
+              <div><p className="text-muted">Purpose</p><p className="font-semibold">{selected.event || '—'}</p></div>
+              <div><p className="text-muted">Outcome</p><p className="font-semibold">{selected.lead || '—'}</p></div>
+              <div><p className="text-muted">Contact</p><p className="font-semibold">{selected.person || selected.s.person || 'Not provided'}</p></div>
+            </div>
+            {selected.notes && <div className="mt-3"><p className="text-sm text-muted">Notes</p><p className="text-sm">{selected.notes}</p></div>}
+            <button type="button" disabled={saving.includes(selected.id)} onClick={() => toggle(selected.id, isCompleted(selected.id, selected.followUpCompleted))} className="mt-4 w-full rounded-xl bg-brand px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">
+              {isCompleted(selected.id, selected.followUpCompleted) ? 'Mark as pending' : 'Mark as completed'}
+            </button>
+          </section>
+        )}
+
         {/* Follow-up List */}
         {filtered.length > 0 ? (
           filtered.map((v, i) => {
@@ -248,7 +274,7 @@ export default function FollowUps() {
 
                   <div
                     className="min-w-0 flex-1 cursor-pointer"
-                    onClick={() => router.push(`/schools/${v.s.id}`)}
+                    onClick={() => setSelectedId(v.id)}
                   >
                     <b
                       className={`block truncate ${
