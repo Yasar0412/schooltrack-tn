@@ -20,6 +20,7 @@ import {
   Inp,
   Field,
   TextArea,
+  Spinner,
 } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { deleteSchool } from "@/actions/schools";
@@ -274,7 +275,7 @@ function Details({ s }: { s: School }) {
                   onClick={saveSchool}
                   disabled={saving}
                 >
-                  {saving ? "Saving..." : "Save Changes"}
+                  {saving ? <><Spinner className="mr-2 align-middle" />Saving...</> : "Save Changes"}
                 </Btn>
               </div>
             </div>
@@ -377,7 +378,7 @@ function Details({ s }: { s: School }) {
             disabled={deleting}
             onClick={handleDeleteSchool}
           >
-            {deleting ? "Deleting..." : "🗑 Delete School"}
+            {deleting ? <><Spinner className="mr-2 align-middle" />Deleting...</> : "🗑 Delete School"}
           </Btn>
         )}
       </Page>
