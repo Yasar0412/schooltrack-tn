@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.1",
@@ -16,7 +17,8 @@
     "jose": "^6.2.18",
     "next": "^16.4.6",
     "react": "^18",
-    "react-dom": "^18"
+    "react-dom": "^18",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^20",

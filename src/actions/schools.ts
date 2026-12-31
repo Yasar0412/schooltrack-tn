@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { schools, visits } from "@/lib/db/schema";
+import { schools, visits, users } from "@/lib/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth";
@@ -42,6 +42,21 @@ async function requireAuth() {
 
   if (!session) {
     throw new Error("Unauthorized");
+  }
+
+  return session;
+}
+
+async function requireAdmin() {
+  const session = await requireAuth();
+  const [currentUser] = await db
+    .select({ role: users.role })
+    .from(users)
+    .where(eq(users.id, session.id))
+    .limit(1);
+
+  if (!currentUser || currentUser.role !== "admin") {
+    throw new Error("Forbidden: admin access required");
   }
 
   return session;
@@ -137,6 +152,7 @@ export async function createSchool(input: SchoolInput, allowDuplicate = false) {
   try {
     if (!input.name.trim()) throw new Error("School name is required");
     if (!input.district.trim()) throw new Error("District is required");
+    if (!input.contactPerson?.trim()) throw new Error("Contact person is required");
 
     const duplicate = await findDuplicateSchool(input);
     if (duplicate && !allowDuplicate) throw duplicateError(duplicate);
@@ -214,7 +230,7 @@ export async function updateSchool(
 
 // DELETE SCHOOL
 export async function deleteSchool(id: string) {
-  await requireAuth();
+  await requireAdmin();
 
   try {
     await db.delete(schools).where(eq(schools.id, id));
@@ -281,6 +297,7 @@ export async function createVisit(schoolId: string, input: VisitInput) {
   await requireAuth();
 
   try {
+    if (!input.person?.trim()) throw new Error("Person met is required");
     const result = await db
       .insert(visits)
       .values({
@@ -311,6 +328,7 @@ export async function createVisit(schoolId: string, input: VisitInput) {
     return result[0];
   } catch (error) {
     console.error("Error creating visit:", error);
+    if (error instanceof Error && error.message === "Person met is required") throw error;
     throw new Error("Failed to create visit");
   }
 }
@@ -352,6 +370,18 @@ export async function createSchoolWithFirstVisit(
   }
 }
 
+// DELETE A VISIT (ADMIN ONLY)
+export async function deleteVisit(visitId: string) {
+  await requireAdmin();
+
+  await db.delete(visits).where(eq(visits.id, visitId));
+  revalidatePath("/visits");
+  revalidatePath("/follow-ups");
+  revalidatePath("/schools");
+  revalidatePath("/");
+  return { success: true };
+}
+
 // UPDATE FOLLOW-UP COMPLETION STATUS
 export async function updateFollowUpCompletion(
   visitId: string,
@@ -374,4 +404,20 @@ export async function updateFollowUpCompletion(
     console.error("Error updating follow-up completion:", error);
     throw new Error("Failed to update follow-up completion");
   }
+}
+
+// DELETE ONLY THE FOLLOW-UP REMINDER (ADMIN ONLY); KEEP THE VISIT.
+export async function deleteFollowUp(visitId: string) {
+  await requireAdmin();
+
+  await db
+    .update(visits)
+    .set({ followUpDate: null, followUpCompleted: false, followUpNotes: null })
+    .where(eq(visits.id, visitId));
+
+  revalidatePath("/follow-ups");
+  revalidatePath("/visits");
+  revalidatePath("/schools");
+  revalidatePath("/");
+  return { success: true };
 }

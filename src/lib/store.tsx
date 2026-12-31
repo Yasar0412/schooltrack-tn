@@ -1,15 +1,16 @@
-
 'use client';
 
 import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 
 import { usePathname } from 'next/navigation';
+import { LoadingScreen } from '@/components/ui';
 
 import {
   getSchoolsWithVisits,
@@ -29,48 +30,34 @@ import type {
 interface Store {
   schools: School[];
   filters: Filters;
-
   loading: boolean;
-
   setFilters: (f: Filters) => void;
-
   getSchool: (id: string) => School | undefined;
-
-  addVisit: (
-    id: string,
-    v: Omit<Visit, 'id'>
-  ) => Promise<void>;
-
-  // Create school + first visit
+  refreshSchools: () => Promise<void>;
+  addVisit: (id: string, v: Omit<Visit, 'id'>) => Promise<void>;
   addSchool: (
     s: Omit<School, 'id' | 'visits'>,
     first: Omit<Visit, 'id'>,
     allowDuplicate?: boolean
   ) => Promise<string>;
-
-  // Create school without a visit
   addSchoolWithoutVisit: (
     s: Omit<School, 'id' | 'visits'>,
     allowDuplicate?: boolean
   ) => Promise<string>;
-
   updateSchool: (
     id: string,
-    updates: Partial<Omit<School, 'id' | 'visits'>>,
+    updates: Partial<Omit<School, 'id' | 'visits'>>
   ) => Promise<void>;
 }
 
 const StoreCtx = createContext<Store | null>(null);
 
-export function StoreProvider({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export function StoreProvider({ children }: { children: ReactNode }) {
   const [schools, setSchools] = useState<School[]>([]);
   const [loading, setLoading] = useState(true);
-
   const pathname = usePathname();
+  const hasLoadedRef = useRef(false);
+  const loadingRequestRef = useRef(false);
 
   const [filters, setFilters] = useState<Filters>({
     district: 'Krishnagiri',
@@ -79,21 +66,26 @@ export function StoreProvider({
     status: [],
   });
 
-  // Load schools from Neon when the app starts
+  // Keep the in-memory cache for the lifetime of the root provider.
+  // Route changes must not trigger another database request or full-screen loader.
   useEffect(() => {
     if (pathname === '/login') {
-      setLoading(false);
+      hasLoadedRef.current = false;
       setSchools([]);
+      setLoading(false);
       return;
     }
 
+    if (hasLoadedRef.current || loadingRequestRef.current) return;
+
+    loadingRequestRef.current = true;
+    setLoading(true);
+
     async function loadSchools() {
       try {
-        // Verify session before calling protected server actions
         const sessionResponse = await fetch('/api/auth/session', {
           cache: 'no-store',
         });
-
         const sessionData = await sessionResponse.json();
 
         if (!sessionData.authenticated) {
@@ -106,30 +98,27 @@ export function StoreProvider({
       } catch (error) {
         console.error('Failed to load schools:', error);
       } finally {
+        hasLoadedRef.current = true;
+        loadingRequestRef.current = false;
         setLoading(false);
       }
     }
 
-    setLoading(true);
-    loadSchools();
+    void loadSchools();
   }, [pathname]);
 
-  // Refresh schools from database
+  // Mutations explicitly refresh the shared in-memory cache without blocking navigation.
   async function refreshSchools() {
     const result = await getSchoolsWithVisits();
     setSchools(result);
+    hasLoadedRef.current = true;
   }
 
-  // Find school
   function getSchool(id: string) {
     return schools.find((school) => school.id === id);
   }
 
-  // Add visit to an existing school
-  async function addVisit(
-    id: string,
-    visit: Omit<Visit, 'id'>
-  ) {
+  async function addVisit(id: string, visit: Omit<Visit, 'id'>) {
     await createVisit(id, {
       date: visit.date,
       person: visit.person ?? '',
@@ -138,11 +127,9 @@ export function StoreProvider({
       followUp: visit.followUp,
       notes: visit.notes,
     });
-
     await refreshSchools();
   }
 
-  // Create school and its first visit
   async function addSchool(
     school: Omit<School, 'id' | 'visits'>,
     firstVisit: Omit<Visit, 'id'>,
@@ -169,13 +156,10 @@ export function StoreProvider({
       },
       allowDuplicate
     );
-
     await refreshSchools();
-
     return result.school.id;
   }
 
-  // Create school without recording a visit
   async function addSchoolWithoutVisit(
     school: Omit<School, 'id' | 'visits'>,
     allowDuplicate = false
@@ -193,47 +177,27 @@ export function StoreProvider({
       },
       allowDuplicate
     );
-
     await refreshSchools();
-
     return result.id;
   }
 
-  // Edit existing school details and status
   async function updateSchool(
     id: string,
     updates: Partial<Omit<School, 'id' | 'visits'>>
   ) {
     await updateSchoolAction(id, {
-      ...(updates.name !== undefined && {
-        name: updates.name,
-      }),
-      ...(updates.district !== undefined && {
-        district: updates.district,
-      }),
-      ...(updates.town !== undefined && {
-        town: updates.town,
-      }),
-      ...(updates.address !== undefined && {
-        address: updates.address,
-      }),
-      ...(updates.type !== undefined && {
-        schoolType: updates.type,
-      }),
-      ...(updates.person !== undefined && {
-        contactPerson: updates.person,
-      }),
-      ...(updates.phone !== undefined && {
-        phone: updates.phone,
-      }),
-      ...(updates.alt !== undefined && {
-        altPhone: updates.alt,
-      }),
+      ...(updates.name !== undefined && { name: updates.name }),
+      ...(updates.district !== undefined && { district: updates.district }),
+      ...(updates.town !== undefined && { town: updates.town }),
+      ...(updates.address !== undefined && { address: updates.address }),
+      ...(updates.type !== undefined && { schoolType: updates.type }),
+      ...(updates.person !== undefined && { contactPerson: updates.person }),
+      ...(updates.phone !== undefined && { phone: updates.phone }),
+      ...(updates.alt !== undefined && { altPhone: updates.alt }),
       ...(updates.status !== undefined && {
         status: updates.status as SchoolStatus,
       }),
     });
-
     await refreshSchools();
   }
 
@@ -243,6 +207,7 @@ export function StoreProvider({
     loading,
     setFilters,
     getSchool,
+    refreshSchools,
     addVisit,
     addSchool,
     addSchoolWithoutVisit,
@@ -251,7 +216,11 @@ export function StoreProvider({
 
   return (
     <StoreCtx.Provider value={store}>
-      {children}
+      {pathname !== '/login' && loading ? (
+        <LoadingScreen label="Loading your schools..." />
+      ) : (
+        children
+      )}
     </StoreCtx.Provider>
   );
 }
@@ -260,9 +229,7 @@ export function useStore() {
   const context = useContext(StoreCtx);
 
   if (!context) {
-    throw new Error(
-      'useStore must be used inside StoreProvider'
-    );
+    throw new Error('useStore must be used inside StoreProvider');
   }
 
   return context;

@@ -2,10 +2,10 @@
 
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/lib/store';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { fmt, TODAY } from '@/lib/utils';
-import { updateFollowUpCompletion } from '@/actions/schools';
-import { Avatar, Chip, Item, Page, Sub, Tag, Top } from '@/components/ui';
+import { updateFollowUpCompletion, deleteFollowUp } from '@/actions/schools';
+import { Avatar, Chip, Item, Page, Sub, Tag, Top, Spinner } from '@/components/ui';
 
 type FollowUpFilter =
   | 'All'
@@ -33,11 +33,36 @@ const group = (date: string) => {
 };
 
 export default function FollowUps() {
-  const { schools } = useStore();
+  const { schools, refreshSchools } = useStore();
   const router = useRouter();
 
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FollowUpFilter>('All');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch('/api/auth/session', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((data) => setIsAdmin(data.authenticated && data.user?.role === 'admin'))
+      .catch(() => setIsAdmin(false));
+  }, []);
+
+  async function handleDeleteFollowUp(visitId: string) {
+    if (!window.confirm('Delete this follow-up reminder? The visit record will be kept.')) return;
+    try {
+      setDeletingId(visitId);
+      await deleteFollowUp(visitId);
+      await refreshSchools();
+      setSelectedId((current) => (current === visitId ? null : current));
+    } catch (error) {
+      console.error(error);
+      alert('Unable to delete follow-up.');
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   const [completedOverrides, setCompletedOverrides] = useState<
     Record<string, boolean>
@@ -52,6 +77,8 @@ export default function FollowUps() {
         .map((v) => ({ ...v, s }))
     )
     .sort((a, b) => a.followUp.localeCompare(b.followUp));
+
+  const selected = all.find((v) => v.id === selectedId);
 
   const isCompleted = (id: string, defaultValue: boolean) =>
     completedOverrides[id] ?? defaultValue;
@@ -136,6 +163,12 @@ export default function FollowUps() {
 
     try {
       await updateFollowUpCompletion(id, newValue);
+      await refreshSchools();
+      setCompletedOverrides((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
     } catch (error) {
       console.error('Failed to update follow-up:', error);
 
@@ -216,6 +249,29 @@ export default function FollowUps() {
           ))}
         </div>
 
+        {selected && (
+          <section className="mb-4 rounded-2xl border border-brand/30 bg-card p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-semibold">Follow-up details</h2>
+              <button type="button" onClick={() => setSelectedId(null)} className="rounded-lg px-3 py-1 text-sm text-brand">Close ✕</button>
+            </div>
+            <h3 className="text-lg font-semibold">{selected.s.name}</h3>
+            <p className="mt-1 text-sm text-muted">{selected.s.town}, {selected.s.district}</p>
+            <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+              <div><p className="text-muted">Due date</p><p className="font-semibold">{fmt(selected.followUp)}</p></div>
+              <div><p className="text-muted">Status</p><p className="font-semibold">{isCompleted(selected.id, selected.followUpCompleted) ? 'Completed' : selected.followUp < TODAY ? 'Overdue' : selected.followUp === TODAY ? 'Due today' : 'Upcoming'}</p></div>
+              <div><p className="text-muted">Visit date</p><p className="font-semibold">{fmt(selected.date)}</p></div>
+              <div><p className="text-muted">Purpose</p><p className="font-semibold">{selected.event || '—'}</p></div>
+              <div><p className="text-muted">Outcome</p><p className="font-semibold">{selected.lead || '—'}</p></div>
+              <div><p className="text-muted">Contact</p><p className="font-semibold">{selected.person || selected.s.person || 'Not provided'}</p></div>
+            </div>
+            {selected.notes && <div className="mt-3"><p className="text-sm text-muted">Notes</p><p className="text-sm">{selected.notes}</p></div>}
+            <button type="button" disabled={saving.includes(selected.id)} onClick={() => toggle(selected.id, isCompleted(selected.id, selected.followUpCompleted))} className="mt-4 w-full rounded-xl bg-brand px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">
+              {isCompleted(selected.id, selected.followUpCompleted) ? 'Mark as pending' : 'Mark as completed'}
+            </button>
+          </section>
+        )}
+
         {/* Follow-up List */}
         {filtered.length > 0 ? (
           filtered.map((v, i) => {
@@ -233,52 +289,59 @@ export default function FollowUps() {
                   </div>
                 )}
 
-                <Item>
-                  <input
-                    type="checkbox"
-                    checked={completed}
-                    disabled={saving.includes(v.id)}
-                    onChange={() => toggle(v.id, completed)}
-                    aria-label={`Mark ${v.s.name} follow-up ${
-                      completed ? 'incomplete' : 'completed'
-                    }`}
-                  />
+                <div className="flex min-w-0 flex-col gap-2 border-b border-line py-3">
+                  <div className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] items-start gap-3">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={completed}
+                      disabled={saving.includes(v.id)}
+                      onChange={() => toggle(v.id, completed)}
+                      aria-label={`Mark ${v.s.name} follow-up ${completed ? 'incomplete' : 'completed'}`}
+                    />
 
-                  <Avatar />
+                    <Avatar />
 
-                  <div
-                    className="min-w-0 flex-1 cursor-pointer"
-                    onClick={() => router.push(`/schools/${v.s.id}`)}
-                  >
-                    <b
-                      className={`block truncate ${
-                        completed ? 'line-through opacity-50' : ''
-                      }`}
-                    >
-                      {v.s.name}
-                    </b>
-
-                    <Sub>
-                      {v.s.town}, {v.s.district}
-                    </Sub>
-
-                    <Sub>
-                      {v.event} • {fmt(v.followUp)}
-                    </Sub>
+                    <div className="min-w-0">
+                      <div
+                        className="min-w-0 cursor-pointer"
+                        onClick={() => setSelectedId(v.id)}
+                      >
+                        <b className={`block break-words text-sm leading-5 ${completed ? 'line-through opacity-50' : ''}`}>
+                          {v.s.name}
+                        </b>
+                        <Sub>{v.s.town}, {v.s.district}</Sub>
+                        <Sub>{v.event} • {fmt(v.followUp)}</Sub>
+                      </div>
+                      <div className="mt-1.5">
+                        <Tag
+                          t={
+                            completed
+                              ? 'Completed'
+                              : v.followUp < TODAY
+                                ? 'Overdue'
+                                : v.followUp === TODAY
+                                  ? 'Follow-up'
+                                  : 'Interested'
+                          }
+                        />
+                      </div>
+                    </div>
                   </div>
 
-                  <Tag
-                    t={
-                      completed
-                        ? 'Completed'
-                        : v.followUp < TODAY
-                          ? 'Overdue'
-                          : v.followUp === TODAY
-                            ? 'Follow-up'
-                            : 'Interested'
-                    }
-                  />
-                </Item>
+                  {isAdmin && (
+                    <div className="flex w-full justify-end border-t border-line/60 pt-1">
+                      <button
+                        type="button"
+                        className="min-h-10 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 disabled:opacity-50"
+                        disabled={deletingId !== null}
+                        onClick={() => handleDeleteFollowUp(v.id)}
+                      >
+                        {deletingId === v.id ? <><Spinner className="mr-1 align-middle" />Deleting...</> : 'Delete follow-up'}
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })

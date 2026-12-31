@@ -1,0 +1,46 @@
+name: Push notifications dependency check
+
+on:
+  push:
+    branches:
+      - feature/follow-up-push-notifications
+    paths:
+      - package.json
+      - .github/workflows/push-notifications-dependency-check.yml
+
+permissions:
+  contents: write
+
+jobs:
+  lockfile-and-types:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/follow-up-push-notifications
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Regenerate lockfile
+        run: npm install --package-lock-only --ignore-scripts
+      - name: Commit generated lockfile when needed
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore: update push notifications lockfile"
+            git push origin HEAD:feature/follow-up-push-notifications
+          fi
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Type-check
+        run: npx tsc --noEmit
+      - name: Production build
+        run: npm run build
+        env:
+          DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/schooltrack
+          AUTH_SECRET: ci-only-build-secret-not-used-in-production
+          ENABLE_FOLLOW_UP_PUSH: 'false'
+          NEXT_PUBLIC_ENABLE_FOLLOW_UP_PUSH: 'false'

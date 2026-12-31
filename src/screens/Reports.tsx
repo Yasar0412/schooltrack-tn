@@ -1,9 +1,10 @@
 'use client';
 
+import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useStore } from '@/lib/store';
 import { LEADS } from '@/lib/data';
 import { Card, H3, inputCls, Page, Top } from '@/components/ui';
-import { useState } from 'react';
 
 const COLOR: Record<string, string> = {
   Successful: '#1fa05a',
@@ -16,171 +17,133 @@ type Period = 'this_month' | 'last_month' | 'all_time' | string;
 
 export default function Reports() {
   const { schools } = useStore();
+  const router = useRouter();
   const [period, setPeriod] = useState<Period>('this_month');
 
   const now = new Date();
-
-  const currentMonth = `${now.getFullYear()}-${String(
-    now.getMonth() + 1
-  ).padStart(2, '0')}`;
-
+  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const previousDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-
-  const lastMonth = `${previousDate.getFullYear()}-${String(
-    previousDate.getMonth() + 1
-  ).padStart(2, '0')}`;
+  const lastMonth = `${previousDate.getFullYear()}-${String(previousDate.getMonth() + 1).padStart(2, '0')}`;
 
   const months = Array.from({ length: 12 }, (_, i) => {
     const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
-
     return {
-      value: `${date.getFullYear()}-${String(
-        date.getMonth() + 1
-      ).padStart(2, '0')}`,
-      label: date.toLocaleDateString('en-IN', {
-        month: 'long',
-        year: 'numeric',
-      }),
+      value: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`,
+      label: date.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }),
     };
   });
 
-  const allVisits = schools.flatMap((school) =>
-    school.visits.map((visit) => ({
-      ...visit,
-      school,
-    }))
-  );
+  const filteredVisits = useMemo(() => {
+    const month = period === 'this_month' ? currentMonth : period === 'last_month' ? lastMonth : period;
+    return schools.flatMap((school) =>
+      school.visits
+        .filter((visit) => period === 'all_time' || visit.date.startsWith(month))
+        .map((visit) => ({ ...visit, school }))
+    );
+  }, [schools, period, currentMonth, lastMonth]);
 
-  const filteredVisits = allVisits.filter((visit) => {
-    if (period === 'all_time') return true;
+  // A school is counted once in the lead distribution, using its latest
+  // visit outcome inside the selected reporting period.
+  const latestVisitBySchool = new Map<string, (typeof filteredVisits)[number]>();
+  for (const visit of filteredVisits) {
+    const previous = latestVisitBySchool.get(visit.school.id);
+    if (!previous || visit.date > previous.date) {
+      latestVisitBySchool.set(visit.school.id, visit);
+    }
+  }
+  const schoolLeadRecords = Array.from(latestVisitBySchool.values());
 
-    const month =
-      period === 'this_month' ? currentMonth :
-      period === 'last_month' ? lastMonth :
-      period;
-
-    return visit.date.startsWith(month);
-  });
-
-  // Lead outcome counts based on actual visits
-  const count = (lead: string) =>
-    filteredVisits.filter((visit) => visit.lead === lead).length;
+  const visitCount = (lead: string) => filteredVisits.filter((visit) => visit.lead === lead).length;
+  const schoolCount = (lead: string) => schoolLeadRecords.filter((visit) => visit.lead === lead).length;
 
   const order = [...LEADS].reverse();
-
-  const totalLeads = LEADS.reduce(
-    (sum, lead) => sum + count(lead),
-    0
-  );
-
   const totalVisits = filteredVisits.length;
+  const schoolsVisited = schoolLeadRecords.length;
+  const successfulVisits = visitCount('Successful');
+  const interestedVisits = visitCount('Interested');
+  const successfulSchools = schoolCount('Successful');
+  const interestedSchools = schoolCount('Interested');
+  const visitConversion = totalVisits ? Math.round((successfulVisits / totalVisits) * 100) : 0;
 
-  // Unique schools visited during selected period
-  const visitedSchools = new Set(
-    filteredVisits.map((visit) => visit.school.id)
-  ).size;
-
-  const successful = count('Successful');
-
-  const conversion = Math.round(
-    (successful / (totalVisits || 1)) * 100
-  );
-
-  let acc = 0;
-
-  const stops = order
-    .map((lead) => {
-      const start = acc;
-      acc += (count(lead) / (totalLeads || 1)) * 100;
-
-      return `${COLOR[lead] ?? '#999'} ${start}% ${acc}%`;
-    })
-    .join(',');
-
-  const rows: [string, string | number][] = [
-    ['Total Visits', totalVisits],
-    ['Schools Visited', visitedSchools],
-    ['Successful Leads', successful],
-    ['Interested Leads', count('Interested')],
-    ['Visit Conversion', `${conversion}%`],
-  ];
+  const totalSchoolLeads = schoolLeadRecords.length;
+  let accumulated = 0;
+  const stops = order.map((lead) => {
+    const start = accumulated;
+    accumulated += (schoolCount(lead) / (totalSchoolLeads || 1)) * 100;
+    return `${COLOR[lead] ?? '#999'} ${start}% ${accumulated}%`;
+  }).join(',');
 
   const periodLabel =
-    period === 'this_month'
-      ? 'This Month'
-      : period === 'last_month'
-        ? 'Last Month'
-        : period === 'all_time'
-          ? 'All Time'
-          : months.find((m) => m.value === period)?.label ?? period;
+    period === 'this_month' ? 'This Month' :
+    period === 'last_month' ? 'Last Month' :
+    period === 'all_time' ? 'All Time' :
+    months.find((month) => month.value === period)?.label ?? period;
+
+  const schoolRows: [string, number][] = [
+    ['Successful schools', successfulSchools],
+    ['Interested schools', interestedSchools],
+    ['New schools', schoolCount('New')],
+    ['Lost schools', schoolCount('Lost')],
+  ];
+
+  const visitRows: [string, number | string][] = [
+    ['Total visits', totalVisits],
+    ['Successful visits', successfulVisits],
+    ['Interested visits', interestedVisits],
+    ['Visit conversion', `${visitConversion}%`],
+  ];
 
   return (
     <>
-      <Top title="Reports" />
-
+      <Top title="Reports" back={() => router.back()} />
       <Page>
-        {/* Date Filter */}
-        <select
-          className={inputCls}
-          value={period}
-          onChange={(e) => setPeriod(e.target.value)}
-        >
+        <select className={inputCls} value={period} onChange={(event) => setPeriod(event.target.value)}>
           <option value="this_month">This Month</option>
           <option value="last_month">Last Month</option>
           <option value="all_time">All Time</option>
-
           <optgroup label="Monthly Reports">
-            {months.map((month) => (
-              <option key={month.value} value={month.value}>
-                {month.label}
-              </option>
-            ))}
+            {months.map((month) => <option key={month.value} value={month.value}>{month.label}</option>)}
           </optgroup>
         </select>
 
-        {/* Lead Distribution */}
-        <div className="my-4 flex items-center gap-4">
+        <H3>School Lead Distribution — {periodLabel}</H3>
+        <div className="my-4 flex flex-wrap items-center gap-4">
           <div
-            className="grid h-32 w-32 shrink-0 place-items-center rounded-full"
-            style={{
-              background:
-                totalLeads > 0
-                  ? `conic-gradient(${stops})`
-                  : '#e5e7eb',
-            }}
+            className="grid h-36 w-36 shrink-0 place-items-center rounded-full"
+            style={{ background: totalSchoolLeads ? `conic-gradient(${stops})` : '#e5e7eb' }}
+            aria-label={`Lead distribution across ${totalSchoolLeads} schools`}
           >
-            <div className="grid h-[90px] w-[90px] place-items-center rounded-full bg-white text-center text-[11px] text-muted">
-              <span>
-                <b className="block text-2xl text-ink">
-                  {totalLeads}
-                </b>
-                Total Leads
-              </span>
+            <div className="grid h-[100px] w-[100px] place-items-center rounded-full bg-white text-center text-xs text-muted">
+              <span><b className="block text-3xl text-ink">{totalSchoolLeads}</b>Schools</span>
             </div>
           </div>
-
-          <div className="flex flex-col gap-1 text-[13px]">
+          <div className="flex min-w-[130px] flex-col gap-2 text-sm">
             {order.map((lead) => (
-              <div key={lead}>
-                <span style={{ color: COLOR[lead] ?? '#999' }}>
-                  ■
-                </span>{' '}
-                {lead} ({count(lead)})
+              <div key={lead} className="flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-sm" style={{ backgroundColor: COLOR[lead] ?? '#999' }} />
+                <span>{lead} ({schoolCount(lead)})</span>
               </div>
             ))}
           </div>
         </div>
+        <p className="mb-4 text-xs text-muted">Each school is counted once, using its latest visit outcome within this period.</p>
 
-        {/* Key Insights */}
-        <H3>Key Insights — {periodLabel}</H3>
-
-        <Card className="flex flex-col gap-3">
-          {rows.map(([key, value]) => (
-            <div key={key} className="flex">
-              <span className="flex-1">{key}</span>
-              <b>{value}</b>
-            </div>
+        <H3>School Insights — {periodLabel}</H3>
+        <Card className="mb-4 flex flex-col gap-3">
+          <div className="flex justify-between gap-3"><span>Schools visited</span><b>{schoolsVisited}</b></div>
+          {schoolRows.map(([label, value]) => (
+            <div key={label} className="flex justify-between gap-3"><span>{label}</span><b>{value}</b></div>
           ))}
+        </Card>
+
+        <H3>Visit Performance — {periodLabel}</H3>
+        <Card className="flex flex-col gap-3">
+          {visitRows.map(([label, value]) => (
+            <div key={label} className="flex justify-between gap-3"><span>{label}</span><b>{value}</b></div>
+          ))}
+          <p className="border-t border-line pt-3 text-xs text-muted">
+            Visit conversion = successful visits ÷ total visits. Repeat visits are included in visit metrics, but each school is counted once in school insights.
+          </p>
         </Card>
       </Page>
     </>
