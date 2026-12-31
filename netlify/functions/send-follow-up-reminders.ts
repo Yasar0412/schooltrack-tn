@@ -2,8 +2,7 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import { db } from "../../src/lib/db";
 import { pushNotificationLogs, pushSubscriptions, schools, visits } from "../../src/lib/db/schema";
 
-// web-push is CommonJS; keep its server-only import out of the browser bundle.
-const webpush = require("web-push") as {
+type WebPushClient = {
   setVapidDetails(subject: string, publicKey: string, privateKey: string): void;
   sendNotification(
     subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
@@ -50,6 +49,10 @@ export default async function handler() {
     return new Response("VAPID configuration is incomplete.", { status: 500 });
   }
 
+  // Load web-push at runtime. Netlify emits this scheduled function as CJS,
+  // so a static require() fails when the installed package is ESM.
+  const webPushModule = await import("web-push");
+  const webpush = (webPushModule.default ?? webPushModule) as WebPushClient;
   webpush.setVapidDetails(subject, publicKey, privateKey);
 
   const today = indiaDateString();
